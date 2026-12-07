@@ -174,8 +174,8 @@ def submit_ibm(strategy: DilationStrategy, p: SimulationParams, backend_name: st
 
 
 def fetch_ibm(job_id: str) -> dict:
-    path = JOBS_DIR / f"{job_id}.json"
-    if not path.exists():
+    path = (JOBS_DIR / f"{job_id}.json").resolve()
+    if path.parent != JOBS_DIR or not path.exists():
         raise FileNotFoundError(f"no local record for job {job_id}")
     record = json.loads(path.read_text())
     job = _service().job(job_id)

@@ -1,6 +1,7 @@
 """Simulation parameters shared by the Lindblad reference and the circuits."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, asdict
 
 INITIAL_STATES = {
@@ -51,6 +52,9 @@ class SimulationParams:
         return out
 
     def validate(self) -> None:
+        for name in ("omega", "drive", "coupling", "gamma1", "gamma_phi", "t_final"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be a finite number")
         if not 1 <= self.n_qubits <= 4:
             raise ValueError("n_qubits must be between 1 and 4")
         if self.initial_state not in INITIAL_STATES:

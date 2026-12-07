@@ -80,7 +80,8 @@ def run():
         p, body = _params()
         return jsonify(pipeline.compare(
             p, body.get("strategy", "reset"), backend=body.get("backend", "ideal"),
-            shots=int(body.get("shots", 2000)), max_points=int(body.get("max_points", 8)),
+            shots=_int(body, "shots", 2000, 1, MAX_SHOTS),
+            max_points=_int(body, "max_points", 8, 2, MAX_POINTS),
         ))
     except Exception as e:  # noqa: BLE001
         return _error(e)
@@ -113,7 +114,8 @@ def ibm_submit():
         strategy = get_strategy(body.get("strategy", "reset"))
         return jsonify(execution.submit_ibm(
             strategy, p, body.get("ibm_backend") or None,
-            shots=int(body.get("shots", 2000)), max_points=int(body.get("max_points", 6)),
+            shots=_int(body, "shots", 2000, 1, MAX_SHOTS),
+            max_points=_int(body, "max_points", 6, 2, MAX_POINTS),
         ))
     except Exception as e:  # noqa: BLE001
         return _error(e)
@@ -127,6 +129,8 @@ def ibm_jobs():
 @app.get("/api/ibm/job/<job_id>")
 def ibm_job(job_id: str):
     try:
+        if not JOB_ID_RE.match(job_id):
+            raise ValueError("invalid job id")
         return jsonify(pipeline.ibm_result(job_id))
     except Exception as e:  # noqa: BLE001
         return _error(e)
@@ -135,5 +139,7 @@ def ibm_job(job_id: str):
 if __name__ == "__main__":
     import os
 
-    # not 5000: macOS AirPlay Receiver listens there
-    app.run(debug=False, port=int(os.environ.get("PORT", 8050)), threaded=True)
+    # not 5000: macOS AirPlay Receiver listens there.
+    # Bound to localhost only: the API has no authentication and can spend
+    # your IBM Quantum credits, so never expose it on 0.0.0.0.
+    app.run(host="127.0.0.1", debug=False, port=int(os.environ.get("PORT", 8050)), threaded=True)

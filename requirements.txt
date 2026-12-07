@@ -4,5 +4,5 @@ qiskit-ibm-runtime>=0.40
 qutip>=5.0
 numpy>=1.26
 scipy>=1.11
-flask>=3.0
+flask>=3.1        # TRUSTED_HOSTS support
 pytest>=8.0
