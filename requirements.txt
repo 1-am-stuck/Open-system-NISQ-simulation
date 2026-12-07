@@ -1,0 +1,8 @@
+qiskit>=2.0
+qiskit-aer>=0.17
+qiskit-ibm-runtime>=0.40
+qutip>=5.0
+numpy>=1.26
+scipy>=1.11
+flask>=3.0
+pytest>=8.0

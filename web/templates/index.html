@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Quantum System Simulator: Lindblad vs Dilation Circuits</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"
+          integrity="sha384-Sse/HDqcypGpyTDpvZOJNnG0TT3feGQUkF9H+mnRvic+LjR+K1NhTt8f51KIQ3v3"
+          crossorigin="anonymous"></script>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <div>
+    <h1>Open Quantum System Simulator</h1>
+    <p class="sub">Classical Lindblad master equation (QuTiP) vs Stinespring-dilation + Trotter circuits (Qiskit)</p>
+  </div>
+  <button id="theme" class="ghost" type="button" aria-label="Toggle dark mode">Theme</button>
+</header>
+
+<main>
+  <form id="controls" autocomplete="off">
+    <fieldset>
+      <legend>System</legend>
+      <label>Qubits <input type="number" name="n_qubits" min="1" max="4" step="1"></label>
+      <label>Initial state <select name="initial_state"></select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Hamiltonian</legend>
+      <label title="-(omega/2) Z on every qubit">Qubit frequency &omega; <input type="number" name="omega" step="any"></label>
+      <label title="(drive/2) X on every qubit; makes H non-commuting with the noise">Drive &Omega; <input type="number" name="drive" step="any"></label>
+      <label title="J Z_i Z_{i+1} between neighbours">Coupling J <input type="number" name="coupling" step="any"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Environment</legend>
+      <label title="T1 = 1/gamma1"><span>Amplitude damping &gamma;<sub>1</sub></span> <input type="number" name="gamma1" min="0" step="any"></label>
+      <label title="pure dephasing rate"><span>Dephasing &gamma;<sub>&phi;</sub></span> <input type="number" name="gamma_phi" min="0" step="any"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Time</legend>
+      <label>Final time T <input type="number" name="t_final" min="0.1" step="any"></label>
+      <label>Trotter steps N <input type="number" name="n_steps" min="1" max="200" step="1"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Circuit method</legend>
+      <label>Dilation strategy <select name="strategy"></select></label>
+      <p class="hint" id="strategy-desc"></p>
+      <label>Backend <select name="backend"></select></label>
+      <div id="shot-opts">
+        <label>Shots per setting <input type="number" name="shots" min="100" step="100" value="2000"></label>
+        <label>Tomography time points <input type="number" name="max_points" min="2" max="21" value="6"></label>
+        <p class="hint">Noisy devices use state tomography: 3<sup>n</sup> circuits per time point. 2 qubits can take a minute.</p>
+      </div>
+    </fieldset>
+    <button type="submit" id="run" class="primary">Run comparison</button>
+
+    <details class="ibm">
+      <summary>Real IBM Quantum hardware</summary>
+      <p class="hint">Set <code>IBM_QUANTUM_TOKEN</code> (and optionally <code>IBM_QUANTUM_INSTANCE</code>) before starting the server, or save an account with <code>QiskitRuntimeService.save_account</code>. Jobs queue, so results are fetched later.</p>
+      <label>Device name (blank = least busy) <input type="text" name="ibm_backend" placeholder="e.g. ibm_fez"></label>
+      <button type="button" id="ibm-submit" class="ghost">Submit job with current settings</button>
+      <ul id="ibm-jobs"></ul>
+    </details>
+  </form>
+
+  <section id="results" aria-live="polite">
+    <div id="status" class="status">Set parameters and press <b>Run comparison</b>.</div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="row">
+      <label class="inline">Show qubit <select id="qubit"></select></label>
+      <span class="legend" id="legend-main"></span>
+    </div>
+
+    <div class="grid">
+      <figure class="card"><figcaption><b>Excited-state population</b> P(|1&rang;) of the selected qubit</figcaption><div class="chart"><canvas id="c-pop"></canvas></div></figure>
+      <figure class="card"><figcaption><b>Coherence</b> |&rho;<sub>01</sub>| of the selected qubit</figcaption><div class="chart"><canvas id="c-coh"></canvas></div></figure>
+      <figure class="card"><figcaption><b>State fidelity</b> against the Lindblad solution (full system)</figcaption><div class="chart"><canvas id="c-fid"></canvas></div></figure>
+      <figure class="card"><figcaption><b>Trotter convergence</b>: trace distance at T vs steps N (log-log)</figcaption><div class="chart"><canvas id="c-conv"></canvas></div><p class="note" id="conv-note"></p></figure>
+    </div>
+
+    <h2>Error budget</h2>
+    <div id="budget" class="budget"></div>
+
+    <h2>Resource scaling</h2>
+    <p class="hint">Logical resources after transpiling to CX + single-qubit gates (no device routing). Your strategy appears here once implemented.</p>
+    <span class="legend" id="legend-scale"></span>
+    <div class="grid">
+      <figure class="card"><figcaption><b>Total qubits</b> vs Trotter steps</figcaption><div class="chart"><canvas id="c-sq"></canvas></div></figure>
+      <figure class="card"><figcaption><b>Two-qubit gates</b> vs Trotter steps</figcaption><div class="chart"><canvas id="c-s2q"></canvas></div></figure>
+      <figure class="card"><figcaption><b>Total qubits</b> vs system size (N fixed)</figcaption><div class="chart"><canvas id="c-sn"></canvas></div></figure>
+      <figure class="card"><figcaption><b>Classical memory</b> for a dense density matrix vs system size (log)</figcaption><div class="chart"><canvas id="c-mem"></canvas></div></figure>
+    </div>
+
+    <h2>Circuit (first two Trotter steps)</h2>
+    <pre id="diagram" class="diagram"></pre>
+
+    <details class="card">
+      <summary>Data table</summary>
+      <div id="table-wrap" class="table-wrap"></div>
+      <button type="button" id="download" class="ghost">Download results as JSON</button>
+    </details>
+  </section>
+</main>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
